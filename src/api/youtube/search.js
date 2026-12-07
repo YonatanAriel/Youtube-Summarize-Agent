@@ -42,9 +42,8 @@ async function getPlaylistVideos(playlistId, publishedAfter) {
   const params = {
     key: config.youtubeApiKey,
     playlistId: playlistId,
-    part: 'snippet',
-    maxResults: 50,
-    order: 'date'
+    part: 'snippet,contentDetails',
+    maxResults: 50
   };
 
   if (process.env.DEBUG === 'true') {
@@ -63,7 +62,9 @@ async function getPlaylistVideos(playlistId, publishedAfter) {
     // Filter by publishedAfter date
     const items = response.data.items || [];
     const filteredItems = items.filter(item => {
-      const publishedAt = new Date(item.snippet.publishedAt);
+      // videoPublishedAt is when the video went public; snippet.publishedAt is when it was
+      // added to the uploads playlist (can be days earlier for scheduled uploads).
+      const publishedAt = new Date(item.contentDetails?.videoPublishedAt || item.snippet.publishedAt);
       return publishedAt > new Date(publishedAfter);
     });
 
@@ -97,7 +98,7 @@ async function searchYoutubeVideos(publishedAfter) {
       },
       snippet: {
         title: item.snippet.title,
-        publishedAt: item.snippet.publishedAt,
+        publishedAt: item.contentDetails?.videoPublishedAt || item.snippet.publishedAt,
         channelId: item.snippet.channelId,
         channelTitle: item.snippet.channelTitle,
         description: item.snippet.description,

@@ -1,5 +1,5 @@
 const logger = require('./logger');
-const { getLastCheckTime, saveLastCheckTime } = require('./youtube/checkTime');
+const { saveLastCheckTime } = require('./youtube/checkTime');
 const { fetchNewVideos, fetchVideoDetails, mapToVideoObjects } = require('./youtube/fetcher');
 const { filterVideos } = require('./youtube/videoFilter');
 
@@ -9,7 +9,11 @@ async function checkNewVideos() {
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const lastCheck = getLastCheckTime();
+      // Look back a fixed window instead of "since last run": a video that failed
+      // (Gemini 503/timeout) or was a pending premiere is retried on the next run,
+      // because it stays in the window and isn't in processed.json yet.
+      const lookbackDays = Number(process.env.LOOKBACK_DAYS) || 7;
+      const lastCheck = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000);
       const publishedAfter = lastCheck.toISOString();
       
       if (process.env.DEBUG === 'true') {

@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '0 13 * * *'  # Daily at 13:00 UTC (1 PM)
   workflow_dispatch:     # Allow manual trigger
+    inputs:
+      lookback_days:
+        description: 'How many days back to look for unsummarized videos'
+        required: false
+        default: '7'
 
 permissions:
   contents: write
@@ -53,9 +58,11 @@ jobs:
           TELEGRAM_API: ${{ secrets.TELEGRAM_API }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           DEBUG: 'true'
+          LOOKBACK_DAYS: ${{ github.event.inputs.lookback_days || '7' }}
         run: npm run github-actions
       
       - name: Commit and push changes
+        if: always()
         run: |
           git config --local user.email "YonatanAriel@users.noreply.github.com"
           git config --local user.name "YonatanAriel"
