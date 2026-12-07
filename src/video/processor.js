@@ -17,8 +17,10 @@ async function processVideo(video) {
     await sendMessage(hebrew);
 
     await db.markProcessed(video.videoId, video.title);
+    return true;
   } catch (e) {
-    logger.error(`Failed to process ${video.videoId}: ${e.message}`);
+    logger.error(`Failed to process ${video.videoId}: ${e.message} (will retry next run)`);
+    return false;
   }
 }
 

@@ -16,7 +16,7 @@ function describeError(error) {
 
 async function summarizeUrl(youtubeUrl) {
   let retries = 0;
-  const maxRetries = 3;
+  const maxRetries = 4;
 
   while (retries < maxRetries) {
     try {
@@ -53,13 +53,11 @@ async function summarizeUrl(youtubeUrl) {
           logger.error(`Gemini API: Rate limited after ${maxRetries} retries`);
           throw error;
         }
-      } else if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {
-        logger.error(`Gemini API: Request timeout`);
-        throw error;
       } else {
+        // 5xx (e.g. 503 "high demand") and timeouts are transient: retry with real backoff
         retries++;
         if (retries < maxRetries) {
-          const backoffMs = Math.pow(2, retries - 1) * 1000;
+          const backoffMs = 30000 * retries; // 30s, 60s, 90s
           logger.warn(`Gemini API error: ${describeError(error)}. Retrying...`);
           await new Promise((resolve) => setTimeout(resolve, backoffMs));
         } else {

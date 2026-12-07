@@ -47,17 +47,21 @@ async function runOnce() {
 
     // Process each new video
     let processedCount = 0;
-    for (const video of videos) {
-      if (!processed.includes(video.videoId)) {
-        logger.info(`Processing: ${video.title}`);
-        await processVideo(video);
-        processedCount++;
-      }
+    let failedCount = 0;
+    // Oldest first, so summaries arrive in upload order
+    const pending = videos
+      .filter(v => !processed.includes(v.videoId))
+      .sort((a, b) => a.publishedAt - b.publishedAt);
+    for (const video of pending) {
+      logger.info(`Processing: ${video.title}`);
+      if (await processVideo(video)) processedCount++;
+      else failedCount++;
     }
 
-    logger.info(`✓ Processed ${processedCount} new videos`);
+    logger.info(`✓ Processed ${processedCount} new videos, ${failedCount} failed`);
     logger.info('GitHub Actions: Workflow complete');
-    process.exit(0);
+    // Fail the run (so GitHub notifies) if any video failed; data is still committed
+    process.exit(failedCount > 0 ? 1 : 0);
 
   } catch (e) {
     logger.error(`Fatal error: ${e.message}`);
