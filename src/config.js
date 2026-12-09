@@ -1,3 +1,13 @@
+// Node 20+ tries IPv6/IPv4 in parallel with a 250ms per-attempt timeout. On GitHub
+// runners (no IPv6) that aborts slow-but-fine IPv4 connects to Telegram with
+// "connect ETIMEDOUT ...; connect ENETUNREACH <ipv6>". Prefer IPv4 and give it time.
+const dns = require('dns');
+const net = require('net');
+dns.setDefaultResultOrder('ipv4first');
+if (typeof net.setDefaultAutoSelectFamilyAttemptTimeout === 'function') {
+  net.setDefaultAutoSelectFamilyAttemptTimeout(5000);
+}
+
 // Only load .env file if it exists (for local development)
 // In GitHub Actions, environment variables are passed directly
 if (process.env.NODE_ENV !== 'production') {

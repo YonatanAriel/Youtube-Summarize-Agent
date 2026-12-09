@@ -8,7 +8,7 @@ async function sendTelegramMessage(text) {
     chat_id: config.telegramChatId,
     text: text,
     parse_mode: 'HTML'
-  });
+  }, { timeout: 30000 });
 
   return response.data;
 }
