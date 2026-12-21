@@ -14,7 +14,8 @@ function describeError(error) {
   return `${error.message} - ${text.slice(0, 300)}`;
 }
 
-const DEFAULT_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+// Free-tier models, no pricier than the main one. The first that isn't the main model is used.
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -26,10 +27,10 @@ function isTransient(error) {
 
 // An overload hits one model at a time, so a second model usually still answers.
 function getFallbackEndpoint() {
-  const primary = process.env.GEMINI_ENDPOINT || '';
-  const model = process.env.GEMINI_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL;
-  const fallback = primary.replace(/\/models\/[^/:]+:/, `/models/${model}:`);
-  return fallback === primary ? null : fallback;
+  const main = process.env.GEMINI_ENDPOINT || '';
+  return FALLBACK_MODELS
+    .map((model) => main.replace(/\/models\/[^/:]+:/, `/models/${model}:`))
+    .find((endpoint) => endpoint !== main);
 }
 
 function parseSummary(response) {
