@@ -19,8 +19,7 @@ async function runOnce() {
     // Validate API connections
     try {
       logger.info('Testing Gemini API connection...');
-      await testGemini();
-      logger.info('✓ Gemini API connection successful');
+      if (await testGemini()) logger.info('✓ Gemini API connection successful');
       
       logger.info('Testing Telegram API connection...');
       await testTelegram();

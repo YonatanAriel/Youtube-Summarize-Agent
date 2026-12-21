@@ -92,7 +92,9 @@ The agent uses Gemini's native video understanding capability - no transcript ex
 **Retry Strategy:**
 - 401/403: Immediate failure (invalid credentials)
 - 429: 60-second wait, up to 3 retries
-- Transient errors: Exponential backoff (1s, 2s, 4s)
+- 5xx and timeouts: 30s, 60s and 90s waits
+- Main model still overloaded after that: up to 3 attempts on a fallback model (`gemini-3.5-flash-lite`, or `gemini-3.1-flash-lite` if that is already the main one)
+- Startup check: a busy Gemini only logs a warning; a bad key, billing or model error stops the run
 - Timeout: 120 seconds per request
 
 ## YouTube Data API Integration
@@ -260,7 +262,7 @@ data/
 | `npm start` | Run agent with node-cron (local) |
 | `npm run github-actions` | Single execution for CI |
 | `npm run github-actions-test` | Process latest video (ignores state) |
-| `npm test` | Run Jest test suite |
+| `npm test` | Run the regression tests (Node's built-in runner) |
 
 ## Dependencies
 
@@ -279,7 +281,8 @@ data/
 |----------|----------|
 | Missing env vars | Exit with code 1, clear error message |
 | YouTube API 403 | Retry 3x with 2s delay |
-| Gemini 429 | Wait 60s, retry up to 3x |
+| Gemini 429 | Wait 60s, retry up to 3x, then use the fallback model |
+| Gemini 503 (overloaded) | Retry 3x over 3 minutes, then use the fallback model |
 | Gemini timeout | Fail after 120s |
 | Telegram 401/403 | Log error, continue processing |
 | Telegram network error | Queue for retry (30s intervals) |

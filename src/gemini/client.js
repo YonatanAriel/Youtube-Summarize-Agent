@@ -14,61 +14,83 @@ function describeError(error) {
   return `${error.message} - ${text.slice(0, 300)}`;
 }
 
-async function summarizeUrl(youtubeUrl) {
-  let retries = 0;
-  const maxRetries = 4;
+// Free-tier models, no pricier than the main one. The first that isn't the main model is used.
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 
-  while (retries < maxRetries) {
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Network errors, timeouts, 429 and 5xx (e.g. 503 "high demand") clear up by themselves.
+function isTransient(error) {
+  const status = error.response?.status;
+  return !status || status === 429 || status >= 500;
+}
+
+// An overload hits one model at a time, so a second model usually still answers.
+function getFallbackEndpoint() {
+  const main = process.env.GEMINI_ENDPOINT || '';
+  return FALLBACK_MODELS
+    .map((model) => main.replace(/\/models\/[^/:]+:/, `/models/${model}:`))
+    .find((endpoint) => endpoint !== main);
+}
+
+function parseSummary(response) {
+  const responseText = response.data.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!responseText) {
+    throw new Error('No summary text in Gemini response');
+  }
+
+  const summary = JSON.parse(responseText);
+  return {
+    english: summary.english,
+    hebrew: summary.hebrew,
+    tokens: response.data.usageMetadata?.totalTokenCount || 0
+  };
+}
+
+async function summarizeWithRetries(youtubeUrl, endpoint, maxAttempts) {
+  for (let attempt = 1; ; attempt++) {
     try {
-      const response = await callGeminiAPI(summaryPrompt, summarySchema, youtubeUrl);
-
-      const responseText = response.data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!responseText) {
-        throw new Error('No summary text in Gemini response');
-      }
-
-      const summary = JSON.parse(responseText);
-      return {
-        english: summary.english,
-        hebrew: summary.hebrew,
-        tokens: response.data.usageMetadata?.totalTokenCount || 0
-      };
+      return parseSummary(await callGeminiAPI(summaryPrompt, summarySchema, youtubeUrl, endpoint));
     } catch (error) {
-      if (error.response?.status === 401 || error.response?.status === 403) {
-        logger.error(`Gemini API: Invalid API key (${error.response.status})`);
+      const status = error.response?.status;
+      if (status === 401 || status === 403) {
+        logger.error(`Gemini API: Invalid API key (${status})`);
         throw error;
       }
-
-      if (error.response?.status === 402) {
+      if (status === 402) {
         logger.error(BILLING_402_MESSAGE);
-        throw new Error(BILLING_402_MESSAGE);
+        error.message = BILLING_402_MESSAGE;
+        throw error;
       }
+      if (attempt >= maxAttempts) throw error;
 
-      if (error.response?.status === 429) {
-        retries++;
-        if (retries < maxRetries) {
-          logger.warn(`Gemini API: Rate limited. Retrying in 60 seconds...`);
-          await new Promise((resolve) => setTimeout(resolve, 60000));
-        } else {
-          logger.error(`Gemini API: Rate limited after ${maxRetries} retries`);
-          throw error;
-        }
-      } else {
-        // 5xx (e.g. 503 "high demand") and timeouts are transient: retry with real backoff
-        retries++;
-        if (retries < maxRetries) {
-          const backoffMs = 30000 * retries; // 30s, 60s, 90s
-          logger.warn(`Gemini API error: ${describeError(error)}. Retrying...`);
-          await new Promise((resolve) => setTimeout(resolve, backoffMs));
-        } else {
-          logger.error(`Gemini API failed after ${maxRetries} attempts: ${describeError(error)}`);
-          throw error;
-        }
-      }
+      // Rate limits reset per minute; everything else backs off 30s, 60s, 90s
+      const waitMs = status === 429 ? 60000 : 30000 * attempt;
+      logger.warn(`Gemini API error: ${describeError(error)}. Retry ${attempt}/${maxAttempts - 1} in ${waitMs / 1000}s`);
+      await sleep(waitMs);
     }
   }
 }
 
+async function summarizeUrl(youtubeUrl) {
+  try {
+    return await summarizeWithRetries(youtubeUrl, process.env.GEMINI_ENDPOINT, 4);
+  } catch (error) {
+    const fallback = getFallbackEndpoint();
+    if (!fallback || !isTransient(error)) throw error;
+
+    logger.warn(`Gemini API: main model still failing (${describeError(error)}). Switching to the fallback model...`);
+    try {
+      return await summarizeWithRetries(youtubeUrl, fallback, 3);
+    } catch (fallbackError) {
+      logger.error(`Gemini API: fallback model failed too: ${describeError(fallbackError)}`);
+      throw fallbackError;
+    }
+  }
+}
+
+// Returns false when Gemini is only temporarily unavailable: summarizeUrl has its own
+// retries, so a busy moment here must not cancel the whole run. Real setup errors throw.
 async function testConnection() {
   try {
     const response = await testGeminiConnection();
@@ -76,12 +98,17 @@ async function testConnection() {
     if (!response.data.candidates?.[0]?.content?.parts?.[0]?.text) {
       throw new Error('Invalid response from Gemini API');
     }
+    return true;
   } catch (error) {
     if (error.response?.status === 401 || error.response?.status === 403) {
       throw new Error(`Gemini API key is invalid`);
     }
     if (error.response?.status === 402) {
       throw new Error(BILLING_402_MESSAGE);
+    }
+    if (isTransient(error)) {
+      logger.warn(`Gemini is busy right now, continuing anyway: ${describeError(error)}`);
+      return false;
     }
     throw new Error(`Gemini API test failed: ${describeError(error)}`);
   }
