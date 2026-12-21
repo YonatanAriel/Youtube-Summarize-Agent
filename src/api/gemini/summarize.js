@@ -1,9 +1,7 @@
 const axios = require('axios');
 const config = require('../../config');
 
-async function callGeminiAPI(summaryPrompt, summarySchema, youtubeUrl) {
-  const geminiEndpoint = process.env.GEMINI_ENDPOINT;
-
+async function callGeminiAPI(summaryPrompt, summarySchema, youtubeUrl, geminiEndpoint = process.env.GEMINI_ENDPOINT) {
   const response = await axios.post(
     geminiEndpoint,
     {
