@@ -1,0 +1,24 @@
+name: Live check (temporary)
+on:
+  push:
+    branches: [test/fallback-live-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npm test
+      - run: node scripts/live-check.js
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_ENDPOINT: ${{ secrets.GEMINI_ENDPOINT }}
+          TELEGRAM_BOT_TOKEN: unused
+          TELEGRAM_CHAT_ID: unused
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
