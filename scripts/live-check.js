@@ -18,6 +18,7 @@ const { summarizeUrl, testConnection } = require('../src/gemini/client');
 const { searchYoutubeVideos } = require('../src/api/youtube/search');
 const processed = new Map(require('../data/processed.json').map((v) => [v.videoId, v]));
 (async () => {
+  console.log('CHECK main model:', main.match(/models\/([^:]+):/)[1]);
   const videos = await searchYoutubeVideos(new Date(Date.now() - 60 * 864e5).toISOString());
   console.log(`CHECK channel videos last 60 days (max 50): ${videos.length}, oldest ${videos.at(-1)?.snippet.publishedAt}`);
   for (const v of videos) if (!processed.has(v.id.videoId)) console.log(`CHECK not summarized: ${v.id.videoId} ${v.snippet.publishedAt} ${v.snippet.title}`);
