@@ -93,7 +93,7 @@ The agent uses Gemini's native video understanding capability - no transcript ex
 - 401/403: Immediate failure (invalid credentials)
 - 429: 60-second wait, up to 3 retries
 - 5xx and timeouts: 30s, 60s and 90s waits
-- Main model still overloaded after that: up to 3 attempts on a fallback model (`gemini-3.5-flash-lite`)
+- Main model still overloaded after that: up to 3 attempts on a fallback model (`gemini-3.5-flash-lite`, or `gemini-3.1-flash-lite` if that is already the main one)
 - Startup check: a busy Gemini only logs a warning; a bad key, billing or model error stops the run
 - Timeout: 120 seconds per request
 
@@ -163,7 +163,6 @@ TELEGRAM_API=https://api.telegram.org/bot
 YOUTUBE_API_KEY=                # Google Cloud Console (YouTube Data API v3)
 
 # Optional
-GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite  # Used when the main model is overloaded
 LOG_LEVEL=info                  # debug | info | warn | error
 DEBUG=false                     # Verbose API logging
 ```

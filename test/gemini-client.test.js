@@ -37,7 +37,7 @@ const { summarizeUrl, testConnection } = require('../src/gemini/client');
 
 beforeEach(() => {
   calls = [];
-  delete process.env.GEMINI_FALLBACK_MODEL;
+  process.env.GEMINI_ENDPOINT = MAIN;
   mock.restoreAll();
   mock.method(global, 'setTimeout', (fn) => setImmediate(fn)); // skip the real waits
   mock.method(console, 'error', () => {});
@@ -70,14 +70,11 @@ test('never falls back on a bad key or missing credit', async () => {
   }
 });
 
-test('GEMINI_FALLBACK_MODEL picks another model, and the main one disables the fallback', async () => {
-  answer = (endpoint) => (endpoint === MAIN ? 503 : 200);
-  process.env.GEMINI_FALLBACK_MODEL = 'other-model';
+test('falls back to a different model even when the main one is the first fallback', async () => {
+  process.env.GEMINI_ENDPOINT = FALLBACK;
+  answer = (endpoint) => (endpoint === FALLBACK ? 503 : 200);
   await summarizeUrl('video');
-  assert.match(calls.at(-1), /models\/other-model:/);
-
-  process.env.GEMINI_FALLBACK_MODEL = 'main-model';
-  await assert.rejects(summarizeUrl('video'), /503/);
+  assert.match(calls.at(-1), /models\/gemini-3\.1-flash-lite:/);
 });
 
 test('16 Dec: a busy or slow startup check does not stop the run', async () => {
